@@ -10,48 +10,58 @@ none / minor / moderate / severe.
 ## 📊 Current Status
 | Milestone | Status | Notes |
 |-----------|--------|-------|
-| Dataset Preparation | ✅ Completed | 1,812 images converted to YOLO segmentation labels and split |
-| Initial Training | ⏳ Not Started | Training code next |
-| Baseline Evaluation | ⏳ Not Started | |
-| Model Fine-tuning | ⏳ Not Started | |
+| Dataset Preparation | ✅ Completed | 1,812 images converted and split |
+| Initial Training | ✅ Completed | YOLOv8n-seg baselines: damage 25 epochs (early stop), parts 40 epochs |
+| Baseline Evaluation | ✅ Completed | Test mask mAP50: parts 0.854, damage 0.100 |
+| Model Fine-tuning | ⏳ In Progress | Damage model is weak; trying YOLOv8s at 640 px |
 | Inference & Grading | ⏳ Not Started | |
 | Web App | ⏳ Not Started | |
 
 ## 1. Dataset Progress
-- **Source:** [DrBimmer/car-parts-and-damage-dataset](https://huggingface.co/datasets/DrBimmer/car-parts-and-damage-dataset) (Hugging Face), polygon annotations in Supervisely format, photos about 800 x 600 px
-- **Total images:** 1,812 (814 damage photos, 998 parts photos; two separately annotated subsets)
-- **Train/Val/Test split:** 70% / 15% / 15%, seed 42
-  - Damage: 570 / 122 / 122
-  - Parts: 698 / 150 / 150
-- **Classes implemented:**
-  - Damage (8): missing part, broken part, scratch, cracked, dent, flaking, paint chip, corrosion
-  - Parts (21): quarter panel, front/back wheel, back window, trunk, front/back door, rocker panel, grille, windshield, front window, headlight, back windshield, hood, fender, tail light, license plate, front/back bumper, mirror, roof
-- **Preprocessing applied:**
-  - Polygons converted to YOLO segmentation labels (normalized to 0..1); polygons with holes keep their outer edge (140 in parts, 4 in damage)
-  - Near-duplicate photos grouped by perceptual hash (distance ≤ 6 bits): 9 parts photos and 4 damage photos; a group always stays in one split, so test photos are never copies of training photos
-  - Every class appears in every split (checked automatically)
-  - Resizing (512/640 px) and augmentation (mosaic, flips, colour) will be done by Ultralytics during training
+- **Total images:** 1,812 (814 damage photos, 998 parts photos)
+- **Train/Val/Test split:** 70% / 15% / 15% (damage 570 / 122 / 122, parts 698 / 150 / 150), seed 42
+- **Classes implemented:** 8 damage classes, 21 part classes
+- **Preprocessing applied:** YOLO segmentation labels, near-duplicate grouping, group-aware split; resize to 512 px and Ultralytics augmentation (mosaic, flips, HSV colour) during training
 
-**Sample data preview** (validation photos with their damage labels):
+**Sample data preview:**
 ![Dataset Sample](images/dataset_sample.jpg)
 
-**Class balance (damage, training split):** scratch 2,334 instances, dent 1,142, broken part 1,043, paint chip 978,
-missing part 436, flaking 219, corrosion 202, cracked 53. Very unbalanced: "cracked" is rare.
-
 ## 2. Training Progress
-Not started yet.
+Baselines: YOLOv8n-seg (COCO-pretrained, about 3M parameters) for both models, 512 px, batch 8, up to 40 epochs,
+early stopping after 10 epochs without improvement, seed 0, mixed precision. Trained on an NVIDIA GTX 1050 Ti (4 GB).
+
+**Training Curves**
+![Loss Curve](images/baseline_loss.png)
+![mAP Curve](images/baseline_map.png)
+
+**Current Metrics** (best epoch on the validation split; mask = segmentation outlines):
+
+| Metric | Damage: Train | Damage: Val | Parts: Train | Parts: Val |
+|--------|---------------|-------------|--------------|------------|
+| Loss (box+seg+cls+dfl) | 9.18 | 10.17 | 3.69 | 4.08 |
+| Mask mAP@0.5 | n/a | 0.104 | n/a | 0.854 |
+| Mask Precision | n/a | 0.232 | n/a | 0.880 |
+| Mask Recall | n/a | 0.148 | n/a | 0.810 |
+
+YOLO only computes mAP, precision and recall on the validation split, not on the training split.
+
+**Test split** (used once): parts mask mAP50 **0.854**, damage mask mAP50 **0.100** (box 0.109).
+
+The parts model is good. The damage model is weak, especially on small damage (scratch, paint chip, flaking).
 
 ## 3. Challenges Encountered & Solutions
 | Issue | Status | Resolution |
 |-------|--------|------------|
-| Dataset folder names are swapped ("Car damages dataset" holds the parts) | ✅ Fixed | Mapped explicitly in `config.yaml`; `inspect` checks the class counts (8 and 21) |
-| Polygons with holes cannot be expressed as YOLO labels | ✅ Fixed | Keep the outer edge (affects 144 of 24,851 polygons) |
-| Near-duplicate photos could leak between train and test | ✅ Fixed | Perceptual-hash grouping, group-aware split |
-| Class imbalance ("cracked" has 53 training instances) | ⏳ Ongoing | Noted; check per-class results after training |
+| Colab: package install failed, then `ModuleNotFoundError: cardamage.data` | ✅ Fixed | Zip script skipped every folder named "data"; now only the top-level data folder is skipped |
+| Colab sessions slow and disconnecting | ✅ Fixed | Train on the local GPU instead (Colab notebook kept for later) |
+| PyTorch installed without CUDA | ✅ Fixed | Installed the CUDA 12.6 build |
+| `polars` crashed with "Illegal instruction" (CPU without AVX2) | ✅ Fixed | Replaced with `polars-lts-cpu` |
+| Only 4 GB of GPU memory | ✅ Fixed | Batch 8, 512 px, YOLOv8n for the baselines |
+| Parts training stopped mid-run (PC went to sleep) | ✅ Fixed | Added `--resume` to continue from `last.pt` |
+| Damage model weak (mask mAP50 0.100) | ⏳ Ongoing | Next: larger model (YOLOv8s) and 640 px |
 
 ## 4. Next Steps (Before Final Submission)
-- [ ] Training and evaluation code
-- [ ] Baseline models (YOLOv8n-seg) for damage and parts
-- [ ] Larger model / experiments if the baseline is weak
+- [ ] Train YOLOv8s-seg at 640 px for damage and compare with the baseline
+- [ ] Look into why the damage model is weak (labels, object size)
 - [ ] Match damage to parts and grade severity
 - [ ] Web demo, demo video, final README with results
