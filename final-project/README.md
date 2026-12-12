@@ -2,7 +2,7 @@
 **CSC173 Intelligent Systems Final Project**  
 *Mindanao State University - Iligan Institute of Technology*  
 **Student:** Sam Alexis G. Huertas, 2023-0282  
-**Semester:**  AY 2025-2026 Sem 1  
+**Semester:**  AY 2026-2027 Sem 1  
 [![Python](https://img.shields.io/badge/Python-3.10+-blue)](https://python.org) [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-orange)](https://pytorch.org)
 
 ## Abstract
