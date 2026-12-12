@@ -11,57 +11,67 @@ none / minor / moderate / severe.
 | Milestone | Status | Notes |
 |-----------|--------|-------|
 | Dataset Preparation | ✅ Completed | 1,812 images converted and split |
-| Initial Training | ✅ Completed | YOLOv8n-seg baselines: damage 25 epochs (early stop), parts 40 epochs |
+| Initial Training | ✅ Completed | YOLOv8n-seg baselines for damage and parts |
 | Baseline Evaluation | ✅ Completed | Test mask mAP50: parts 0.854, damage 0.100 |
-| Model Fine-tuning | ⏳ In Progress | Damage model is weak; trying YOLOv8s at 640 px |
-| Inference & Grading | ⏳ Not Started | |
+| Model Fine-tuning | ✅ Completed | Damage: YOLOv8s-seg 640 px, test mask mAP50 0.128 (+28%); 2 more experiments did not help |
+| Inference & Grading | ⏳ Not Started | Next |
 | Web App | ⏳ Not Started | |
 
 ## 1. Dataset Progress
 - **Total images:** 1,812 (814 damage photos, 998 parts photos)
 - **Train/Val/Test split:** 70% / 15% / 15% (damage 570 / 122 / 122, parts 698 / 150 / 150), seed 42
 - **Classes implemented:** 8 damage classes, 21 part classes
-- **Preprocessing applied:** YOLO segmentation labels, near-duplicate grouping, group-aware split; resize to 512 px and Ultralytics augmentation (mosaic, flips, HSV colour) during training
+- **Preprocessing applied:** YOLO segmentation labels, near-duplicate grouping, group-aware split; resize (640 px damage, 512 px parts) and Ultralytics augmentation during training
+- **Label audit (all 814 damage photos):** at 640 px, 51% of paint chips, 31% of scratches and 22% of flaking marks are smaller than 100 pixels; many labels lie inside another class's label (767 scratches inside dents, 496 scratches inside broken parts)
 
 **Sample data preview:**
 ![Dataset Sample](images/dataset_sample.jpg)
 
 ## 2. Training Progress
-Baselines: YOLOv8n-seg (COCO-pretrained, about 3M parameters) for both models, 512 px, batch 8, up to 40 epochs,
-early stopping after 10 epochs without improvement, seed 0, mixed precision. Trained on an NVIDIA GTX 1050 Ti (4 GB).
+Final models (weights committed in `weights/`):
+- **Damage:** YOLOv8s-seg (about 12M parameters), 640 px, 40 epochs, batch 8 (1.4 h on a GTX 1050 Ti)
+- **Parts:** YOLOv8n-seg, 512 px, 40 epochs (the baseline was already good)
 
-**Training Curves**
-![Loss Curve](images/baseline_loss.png)
-![mAP Curve](images/baseline_map.png)
+**Training Curves (damage, YOLOv8s)**  
+![Loss Curve](images/yolov8s_loss.png)  
+![mAP Curve](images/yolov8s_map.png)  
 
-**Current Metrics** (best epoch on the validation split; mask = segmentation outlines):
+Validation mAP still rises at epoch 40 while the validation loss stays flat and the training loss keeps falling,
+so the model is starting to fit the training photos more than the validation photos.
 
-| Metric | Damage: Train | Damage: Val | Parts: Train | Parts: Val |
-|--------|---------------|-------------|--------------|------------|
-| Loss (box+seg+cls+dfl) | 9.18 | 10.17 | 3.69 | 4.08 |
-| Mask mAP@0.5 | n/a | 0.104 | n/a | 0.854 |
-| Mask Precision | n/a | 0.232 | n/a | 0.880 |
-| Mask Recall | n/a | 0.148 | n/a | 0.810 |
+**Current Metrics** (damage YOLOv8s, best epoch = 40, validation split):
 
-YOLO only computes mAP, precision and recall on the validation split, not on the training split.
+| Metric | Train | Val |
+|--------|-------|-----|
+| Loss (box+seg+cls+dfl) | 6.21 | 10.30 |
+| Mask mAP@0.5 | n/a | 0.149 |
+| Mask Precision | n/a | 0.254 |
+| Mask Recall | n/a | 0.172 |
 
-**Test split** (used once): parts mask mAP50 **0.854**, damage mask mAP50 **0.100** (box 0.109).
+**Test split, all damage runs** (mask = segmentation outlines):
 
-The parts model is good. The damage model is weak, especially on small damage (scratch, paint chip, flaking).
+| Run | Box mAP50 | Mask mAP50 | Mask mAP50-95 | ms/image |
+|-----|-----------|------------|---------------|----------|
+| YOLOv8n, 512 px (baseline) | 0.109 | 0.100 | 0.043 | 10 |
+| **YOLOv8s, 640 px (chosen)** | **0.143** | **0.128** | **0.066** | **25** |
+| YOLOv8s, 960 px | 0.148 | 0.127 | 0.067 | 89 |
+| YOLOv8s, 640 px, overlap mask off | 0.147 | 0.128 | 0.070 | 26 |
+
+Per class (YOLOv8s, test mask AP50): missing part 0.417, broken part 0.183, dent 0.141, cracked 0.140, scratch 0.043,
+corrosion 0.043, paint chip 0.054, flaking 0.001. Parts model: test mask mAP50 0.854, box 0.870.
 
 ## 3. Challenges Encountered & Solutions
 | Issue | Status | Resolution |
 |-------|--------|------------|
-| Colab: package install failed, then `ModuleNotFoundError: cardamage.data` | ✅ Fixed | Zip script skipped every folder named "data"; now only the top-level data folder is skipped |
-| Colab sessions slow and disconnecting | ✅ Fixed | Train on the local GPU instead (Colab notebook kept for later) |
-| PyTorch installed without CUDA | ✅ Fixed | Installed the CUDA 12.6 build |
-| `polars` crashed with "Illegal instruction" (CPU without AVX2) | ✅ Fixed | Replaced with `polars-lts-cpu` |
-| Only 4 GB of GPU memory | ✅ Fixed | Batch 8, 512 px, YOLOv8n for the baselines |
-| Parts training stopped mid-run (PC went to sleep) | ✅ Fixed | Added `--resume` to continue from `last.pt` |
-| Damage model weak (mask mAP50 0.100) | ⏳ Ongoing | Next: larger model (YOLOv8s) and 640 px |
+| Evaluation used the config's 512 px for a 640 px model | ✅ Fixed | Added `--imgsz` to `evaluate`; re-scored |
+| Confusion matrix came out all zeros | ✅ Fixed | It needs `plots=True` in validation; re-ran the evaluations |
+| Training slowed down / Chrome froze | ✅ Fixed | Games and the browser shared the GPU; closed them during training |
+| Small damage hard to see at 640 px | ❌ Not solved | 960 px gave no gain and is 3.5x slower; source photos are only ~800 px wide |
+| Nested labels (scratch inside dent) | ❌ Not solved | Training without merged overlap masks gave the same score |
+| Damage model still weak (0.128) | ⏳ Ongoing | Likely a data limit: tiny, nested, few examples. Options: merge small classes, clean nested labels, more data |
 
 ## 4. Next Steps (Before Final Submission)
-- [ ] Train YOLOv8s-seg at 640 px for damage and compare with the baseline
-- [ ] Look into why the damage model is weak (labels, object size)
-- [ ] Match damage to parts and grade severity
+- [ ] Match each damage to a car part and grade the photo
+- [ ] `predict` command that saves annotated images and JSON
 - [ ] Web demo, demo video, final README with results
+- [ ] Later: try merging the small damage classes
