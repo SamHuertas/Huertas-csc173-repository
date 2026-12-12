@@ -11,35 +11,29 @@ none / minor / moderate / severe.
 | Milestone | Status | Notes |
 |-----------|--------|-------|
 | Dataset Preparation | ✅ Completed | 1,812 images converted and split |
-| Initial Training | ✅ Completed | YOLOv8n-seg baselines for damage and parts |
+| Initial Training | ✅ Completed | YOLOv8n-seg baselines |
 | Baseline Evaluation | ✅ Completed | Test mask mAP50: parts 0.854, damage 0.100 |
-| Model Fine-tuning | ✅ Completed | Damage: YOLOv8s-seg 640 px, test mask mAP50 0.128 (+28%); 2 more experiments did not help |
-| Inference & Grading | ⏳ Not Started | Next |
-| Web App | ⏳ Not Started | |
+| Model Fine-tuning | ✅ Completed | Damage YOLOv8s-seg 640 px, test mask mAP50 0.128 |
+| Inference & Grading | ✅ Completed | Damage matched to parts; rule-based grade with reasons; `predict` command |
+| Web App | ⏳ Not Started | Next |
 
 ## 1. Dataset Progress
 - **Total images:** 1,812 (814 damage photos, 998 parts photos)
 - **Train/Val/Test split:** 70% / 15% / 15% (damage 570 / 122 / 122, parts 698 / 150 / 150), seed 42
 - **Classes implemented:** 8 damage classes, 21 part classes
-- **Preprocessing applied:** YOLO segmentation labels, near-duplicate grouping, group-aware split; resize (640 px damage, 512 px parts) and Ultralytics augmentation during training
-- **Label audit (all 814 damage photos):** at 640 px, 51% of paint chips, 31% of scratches and 22% of flaking marks are smaller than 100 pixels; many labels lie inside another class's label (767 scratches inside dents, 496 scratches inside broken parts)
+- **Preprocessing applied:** YOLO segmentation labels, near-duplicate grouping, group-aware split; resize and Ultralytics augmentation during training
 
 **Sample data preview:**
 ![Dataset Sample](images/dataset_sample.jpg)
 
 ## 2. Training Progress
-Final models (weights committed in `weights/`):
-- **Damage:** YOLOv8s-seg (about 12M parameters), 640 px, 40 epochs, batch 8 (1.4 h on a GTX 1050 Ti)
-- **Parts:** YOLOv8n-seg, 512 px, 40 epochs (the baseline was already good)
+No new training in this step (models: damage YOLOv8s-seg 640 px, parts YOLOv8n-seg 512 px; details in TRAINING.md).
 
 **Training Curves (damage, YOLOv8s)**  
-![Loss Curve](images/yolov8s_loss.png)  
-![mAP Curve](images/yolov8s_map.png)  
+![Loss Curve](images/yolov8s_loss.png)
+![mAP Curve](images/yolov8s_map.png)
 
-Validation mAP still rises at epoch 40 while the validation loss stays flat and the training loss keeps falling,
-so the model is starting to fit the training photos more than the validation photos.
-
-**Current Metrics** (damage YOLOv8s, best epoch = 40, validation split):
+**Current Metrics** (damage YOLOv8s, validation split, best epoch):
 
 | Metric | Train | Val |
 |--------|-------|-----|
@@ -48,30 +42,30 @@ so the model is starting to fit the training photos more than the validation pho
 | Mask Precision | n/a | 0.254 |
 | Mask Recall | n/a | 0.172 |
 
-**Test split, all damage runs** (mask = segmentation outlines):
+Test split: damage mask mAP50 0.128, parts mask mAP50 0.854.
 
-| Run | Box mAP50 | Mask mAP50 | Mask mAP50-95 | ms/image |
-|-----|-----------|------------|---------------|----------|
-| YOLOv8n, 512 px (baseline) | 0.109 | 0.100 | 0.043 | 10 |
-| **YOLOv8s, 640 px (chosen)** | **0.143** | **0.128** | **0.066** | **25** |
-| YOLOv8s, 960 px | 0.148 | 0.127 | 0.067 | 89 |
-| YOLOv8s, 640 px, overlap mask off | 0.147 | 0.128 | 0.070 | 26 |
+**New: from detections to a grade.** Each damage is matched to the part it overlaps most, which gives the share of
+that part that is damaged and the share of the whole visible car that is damaged. Rules based on a written
+severity table (see GRADING.md) then give none / minor / moderate / severe and list the reasons, e.g.
+"dent on back door: covers 35% of the part".
 
-Per class (YOLOv8s, test mask AP50): missing part 0.417, broken part 0.183, dent 0.141, cracked 0.140, scratch 0.043,
-corrosion 0.043, paint chip 0.054, flaking 0.001. Parts model: test mask mAP50 0.854, box 0.870.
+![Example](images/example_1088.jpg)
+
+Grades on the 122 test photos: 13 none, 17 minor, 33 moderate, 59 severe (the test photos are mostly clearly damaged cars).
 
 ## 3. Challenges Encountered & Solutions
 | Issue | Status | Resolution |
 |-------|--------|------------|
-| Evaluation used the config's 512 px for a 640 px model | ✅ Fixed | Added `--imgsz` to `evaluate`; re-scored |
-| Confusion matrix came out all zeros | ✅ Fixed | It needs `plots=True` in validation; re-ran the evaluations |
-| Training slowed down / Chrome froze | ✅ Fixed | Games and the browser shared the GPU; closed them during training |
-| Small damage hard to see at 640 px | ❌ Not solved | 960 px gave no gain and is 3.5x slower; source photos are only ~800 px wide |
-| Nested labels (scratch inside dent) | ❌ Not solved | Training without merged overlap masks gave the same score |
-| Damage model still weak (0.128) | ⏳ Ongoing | Likely a data limit: tiny, nested, few examples. Options: merge small classes, clean nested labels, more data |
+| No severity labels in the dataset | ⏳ Ongoing | First tried a score (damage weight × area × part weight) with cut-offs at the 50th/85th percentile of validation scores; grades were only relative and a clearly moderate photo came out minor. Replaced it with rules from a severity table |
+| "Broken/missing part" labels cover whole panels, so 72 of 122 test photos came out severe | ✅ Fixed | The "covers 60%+ of its panel" rule applies to dents only |
+| A car with a destroyed front came out moderate (damage split over many detections on 2 panels) | ✅ Fixed | New rule: damage covering 10% / 25% of the visible car → moderate / severe |
+| A broken headlight at confidence 0.36 was ignored when counting panels | ✅ Fixed | Panels are counted from confidence 0.3, all other rules from 0.4 |
+| Two dents (22% + 18% of a fender) came out minor | ✅ Fixed | Several damages on one panel add up |
+| Annotated image cluttered, labels covered each other | ✅ Fixed | Numbered badges placed apart, legend panel at the side |
+| Structural / mechanical damage cannot be seen in a photo | ⚠️ Limitation | The grade states that it covers visible damage only |
+| Grade thresholds not validated against human ratings | ⏳ Ongoing | Could rate ~40 photos by hand and compare |
 
 ## 4. Next Steps (Before Final Submission)
-- [ ] Match each damage to a car part and grade the photo
-- [ ] `predict` command that saves annotated images and JSON
-- [ ] Web demo, demo video, final README with results
-- [ ] Later: try merging the small damage classes
+- [ ] Web app: upload a photo, see the grade, reasons and each damage
+- [ ] Final README, demo video
+- [ ] Improve the damage model (merge small classes, longer training)
