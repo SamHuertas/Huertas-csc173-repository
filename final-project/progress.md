@@ -14,8 +14,8 @@ none / minor / moderate / severe.
 | Initial Training | ✅ Completed | YOLOv8n-seg baselines |
 | Baseline Evaluation | ✅ Completed | Test mask mAP50: parts 0.854, damage 0.100 |
 | Model Fine-tuning | ✅ Completed | Damage YOLOv8s-seg 640 px, test mask mAP50 0.128 |
-| Inference & Grading | ✅ Completed | Damage matched to parts; rule-based grade with reasons; `predict` command |
-| Web App | ⏳ Not Started | Next |
+| Inference & Grading | ✅ Completed | Rule-based grade with reasons |
+| Web App | ✅ Completed | Gradio app with hover highlighting; complete working version (v2) |
 
 ## 1. Dataset Progress
 - **Total images:** 1,812 (814 damage photos, 998 parts photos)
@@ -27,7 +27,7 @@ none / minor / moderate / severe.
 ![Dataset Sample](images/dataset_sample.jpg)
 
 ## 2. Training Progress
-No new training in this step (models: damage YOLOv8s-seg 640 px, parts YOLOv8n-seg 512 px; details in TRAINING.md).
+Final state of v2. No further training was run for this version.
 
 **Training Curves (damage, YOLOv8s)**  
 ![Loss Curve](images/yolov8s_loss.png)
@@ -44,28 +44,23 @@ No new training in this step (models: damage YOLOv8s-seg 640 px, parts YOLOv8n-s
 
 Test split: damage mask mAP50 0.128, parts mask mAP50 0.854.
 
-**New: from detections to a grade.** Each damage is matched to the part it overlaps most, which gives the share of
-that part that is damaged and the share of the whole visible car that is damaged. Rules based on a written
-severity table (see GRADING.md) then give none / minor / moderate / severe and list the reasons, e.g.
-"dent on back door: covers 35% of the part".
+**New: web app** (`python -m cardamage serve`). Upload a photo; the app shows the photo untouched with the damage
+outlines on a separate layer, the grade with its reasons, and one numbered row per damage. Hovering a row (or the
+damage in the photo) highlights it and greys out the others.
 
-![Example](images/example_1088.jpg)
+![Web app](images/app.jpg)
 
-Grades on the 122 test photos: 13 none, 17 minor, 33 moderate, 59 severe (the test photos are mostly clearly damaged cars).
+Also added: Colab notebook for training on a free GPU, complete README.
 
 ## 3. Challenges Encountered & Solutions
 | Issue | Status | Resolution |
 |-------|--------|------------|
-| No severity labels in the dataset | ⏳ Ongoing | First tried a score (damage weight × area × part weight) with cut-offs at the 50th/85th percentile of validation scores; grades were only relative and a clearly moderate photo came out minor. Replaced it with rules from a severity table |
-| "Broken/missing part" labels cover whole panels, so 72 of 122 test photos came out severe | ✅ Fixed | The "covers 60%+ of its panel" rule applies to dents only |
-| A car with a destroyed front came out moderate (damage split over many detections on 2 panels) | ✅ Fixed | New rule: damage covering 10% / 25% of the visible car → moderate / severe |
-| A broken headlight at confidence 0.36 was ignored when counting panels | ✅ Fixed | Panels are counted from confidence 0.3, all other rules from 0.4 |
-| Two dents (22% + 18% of a fender) came out minor | ✅ Fixed | Several damages on one panel add up |
-| Annotated image cluttered, labels covered each other | ✅ Fixed | Numbered badges placed apart, legend panel at the side |
-| Structural / mechanical damage cannot be seen in a photo | ⚠️ Limitation | The grade states that it covers visible damage only |
-| Grade thresholds not validated against human ratings | ⏳ Ongoing | Could rate ~40 photos by hand and compare |
+| Drawing labels on the photo lost detail and overlapping outlines hid each other | ✅ Fixed | Photo shown untouched; outlines in a transparent SVG layer, highlighted on hover (pure CSS, no scripts) |
+| Many damages on one photo crowd the legend | ✅ Fixed | Numbered, colour-matched legend in a grid next to the photo |
+| Users might read the grade as an insurance or safety verdict | ✅ Fixed | The app says the grade covers visible damage only and is a screening demo |
 
 ## 4. Next Steps (Before Final Submission)
-- [ ] Web app: upload a photo, see the grade, reasons and each damage
-- [ ] Final README, demo video
-- [ ] Improve the damage model (merge small classes, longer training)
+- [x] Final results in README
+- [x] Complete working version (v2): data pipeline, two models, grading rules, web app, tests
+- [ ] Record 5-min demo video
+
