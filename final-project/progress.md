@@ -1,7 +1,7 @@
 # CSC173 Deep Computer Vision Project Progress Report
 **Student:** Sam Alexis G. Huertas, 2023-0282 
 **Date:** 2026-12-07  
-**Repository:** [https://github.com/SamHuertas/Car-Damage-Detection-and-Severity-Grading](https://github.com/SamHuertas/Car-Damage-Detection-and-Severity-Grading)  
+**Repository:** [https://github.com/SamHuertas/Huertas-csc173-repository/tree/main/final-project](https://github.com/SamHuertas/Huertas-csc173-repository/tree/main/final-project)  
 
 **Project:** Car damage detection and severity grading. Two YOLOv8 instance-segmentation models find the damage
 (8 types) and the car parts (21 parts) in one photo; each damage is matched to its part and the photo is graded
