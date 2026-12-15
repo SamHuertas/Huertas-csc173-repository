@@ -132,8 +132,8 @@ Grades on the 122 test photos: 13 none, 17 minor, 33 moderate, 59 severe.
 ### Demo
 ![Detection Demo](images/example_1088.jpg)
 
-[Video Demo: [CSC173_Huertas_Final.mp4](images/CSC173_Huertas_Final.mp4)]  
-
+[Video Demo: [CSC173_Huertas_Demo.mp4](images/CSC173_Huertas_Demo.mp4)]  
+[Presentation & Demo: [CSC173_Huertas_Presentation.mp4](images/CSC173_Huertas_Presentation.mp4)] 
 
 ## Discussion
 - **Strengths:** the parts model is strong (0.854). Large damage (missing parts, broken parts, dents) is found
